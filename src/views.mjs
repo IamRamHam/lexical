@@ -1,5 +1,5 @@
-import { CATEGORIES, DEFAULT_SETTINGS, LEVEL_ANSWERS, MAX_GOAL, METHODS, MODES } from './rules.mjs';
-import { effectiveProgress, inProgress, progressKey, recall, remainingToday, studyDay, totals } from './study.mjs';
+import { CATEGORIES, DEFAULT_SETTINGS, MAX_GOAL, METHODS, MODES } from './rules.mjs';
+import { effectiveProgress, inProgress, levelProgress, progressKey, recall, remainingToday, studyDay, totals } from './study.mjs';
 import { answerDiff, grade } from './grading.mjs';
 import { icon } from './icons.mjs';
 
@@ -49,6 +49,16 @@ export function masteryBar(progress, from = progress.bar) {
   </div>`;
 }
 
+function levelDonut(progress, className = '') {
+  const percent = Math.max(0, Math.min(100, progress.percent));
+  const label = `レベル ${progress.level}、次のレベルまであと ${progress.remaining} 語`;
+  const offset = 251.327 * (1 - percent / 100);
+  return `<div class="level-donut ${className}" style="--level-progress:${percent.toFixed(3)};--level-offset:${offset.toFixed(3)}" role="img" aria-label="${label}">
+    <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle class="level-donut-track" cx="50" cy="50" r="40"></circle><circle class="level-donut-value" cx="50" cy="50" r="40"></circle></svg>
+    <span><b>Lv.${number(progress.level)}</b><small>${number(progress.current)} / ${number(progress.required)}</small></span>
+  </div>`;
+}
+
 function stats(state, now) {
   const t = totals(state, now);
   const goal = state.settings.goal;
@@ -59,8 +69,9 @@ function stats(state, now) {
       <div class="meter" role="meter" aria-label="今日の目標進捗" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div></article>
     <article class="card stat"><span class="stat-icon yellow">${icon('flame', 20)}</span><div><p class="muted">習得済み</p>
       <div class="stat-value">${number(t.mastered)}<small> 語</small></div><div class="stat-note">3つの回答方法で共通</div></div></article>
-    <article class="card stat"><span class="stat-icon purple">${icon('chart', 20)}</span><div><p class="muted">累計の学習</p>
-      <div class="stat-value">${number(t.count)}<small> 語分</small></div><div class="stat-note">レベル ${number(t.level)}</div></div></article>
+    <article class="card stat cumulative-stat"><span class="stat-icon purple">${icon('chart', 20)}</span><div><p class="muted">累計の学習</p>
+      <div class="stat-value">${number(t.count)}<small> 語分</small></div><div class="stat-note">レベル ${number(t.level)} · 次まであと ${number(t.levelProgress.remaining)} 語</div></div>
+      ${levelDonut(t.levelProgress)}</article>
   </div>`;
 }
 
@@ -121,12 +132,14 @@ export function home(state, spec, poolSize, indexCount, now, locked, setupStep =
             '<p class="help">手動で苦手タグを付けた単語が対象です。指定より少ない場合は対象全語を出題します。</p>'}`}
       </fieldset>` : ''}
       </div>
-      <div class="setup-actions"><p><strong id="pool-count">${number(poolSize)}</strong> 語が対象
-        <span class="help">${h(spec.category)}</span></p>
-        ${setupStep > 1 ? button('戻る', 'setup-back', 'soft') : ''}
-        ${setupStep < 3 ? '' : (isRecommended && !left && state.settings.goal && spec.count === null
-          ? button('追加で学習する', 'extra-study', 'primary', 'book', locked)
-          : `<button class="btn primary" id="start-button" type="submit"${disabled(locked || !ready || poolSize === 0 || state.settings.goal === null)}>${icon('book', 19)} この設定で開始</button>`) }
+      <div class="setup-actions">
+        <div class="setup-action-left">${setupStep > 1 ? button('戻る', 'setup-back', 'soft') : ''}</div>
+        <p class="setup-pool"><strong id="pool-count">${number(poolSize)}</strong> 語が対象
+          <span class="help">${h(spec.category)}</span></p>
+        <div class="setup-action-right">${setupStep < 3 ? button('次へ', 'setup-next', 'primary', 'arrow-right', locked)
+          : (isRecommended && !left && state.settings.goal && spec.count === null
+            ? button('追加で学習する', 'extra-study', 'primary', 'book', locked)
+            : `<button class="btn primary" id="start-button" type="submit"${disabled(locked || !ready || poolSize === 0 || state.settings.goal === null)}>${icon('book', 19)} この設定で開始</button>`)}</div>
       </div>
       <div id="setup-error" class="form-error" role="status"></div>
     </form>
@@ -243,12 +256,21 @@ export function lesson(word, session, revealed, feedback, state, typingDraft, lo
   </section>`;
 }
 
-export function result(session, byId) {
+export function result(session, byId, state, now = Date.now()) {
   const wrong = session.cursor - session.correct;
+  const after = totals(state, now);
+  const before = levelProgress(Math.max(0, after.count - session.correct));
+  const leveledUp = after.level > before.level;
   return `<section class="result-shell card"><span class="result-icon">${icon('check', 36)}</span>
     <h1>学習完了</h1><p class="muted">${h(methodLabel(session.method))} のセットを終えました。</p>
     <div class="result-metrics"><div><strong>${number(session.correct)}</strong><span>語分 学習</span></div>
       <div><strong>${number(session.cursor)}</strong><span>回答回数</span></div><div><strong>${number(wrong)}</strong><span>不正解回数</span></div></div>
+    <section class="result-experience ${leveledUp ? 'leveled-up' : ''}" aria-label="今回獲得した経験値">
+      <div class="result-xp-copy"><span>今回の経験値</span><strong>+${number(session.correct)} EXP</strong>
+        <p>Lv.${number(before.level)} → <b>Lv.${number(after.level)}</b> · 次まであと ${number(after.levelProgress.remaining)} 語</p>
+        ${leveledUp ? `<p class="level-up-message">${icon('sparkles', 18)} レベルアップ！</p>` : ''}</div>
+      ${levelDonut(after.levelProgress, 'result-level-donut animated')}
+    </section>
     <div class="actions centered"><a class="btn primary" href="#home">学習に戻る</a><a class="btn secondary" href="#records">学習記録</a></div>
     ${session.wrongIds.length ? `<details class="result-wrong"><summary>間違えた単語（${number(session.wrongIds.length)}語）</summary><ul>${session.wrongIds.map(id =>
       `<li><a href="#word/${h(id)}" lang="en">${h(byId.get(id)?.lemma ?? id)}</a></li>`).join('')}</ul></details>` : ''}
@@ -343,7 +365,7 @@ function weeklyChart(state) {
 export function records(state, month, day, now) {
   return `<section><div class="section-head"><div><h1>学習記録</h1><p class="muted">正解した分の学習量と、習得済みの単語を確認できます。</p></div>
     </div>${stats(state, now)}<div class="card calendar-card">${weeklyChart(state)}<div id="calendar-card">${calendar(state, month, day)}</div></div>
-    <p class="help">学習日は日本時間の午前5時に切り替わります。レベルは累計の学習量が ${LEVEL_ANSWERS} 語分増えるごとに上がります。</p>
+    <p class="help">学習日は日本時間の午前5時に切り替わります。レベル2までには50語、以後は必要経験値が25語ずつ増え、最大300語で上限になります。</p>
     <p><a class="btn secondary" href="#words">単語ごとの習得度を見る</a></p></section>`;
 }
 

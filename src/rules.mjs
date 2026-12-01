@@ -18,7 +18,14 @@ export const CATEGORIES = [
 
 export const DAY = 86_400_000;
 export const MASTERY_EXPIRY_MS = 30 * DAY;
-export const LEVEL_ANSWERS = 100;
+// Level 1 needs 50 correct answers to reach level 2. Each later level needs
+// 25 more answers than the previous one, up to a stable maximum requirement.
+// Keeping these values together makes the progression easy to adjust later.
+export const LEVEL = Object.freeze({
+  firstRequirement: 50,
+  stepRequirement: 25,
+  maxRequirement: 300,
+});
 export const EXTRA_STUDY_COUNT = 10;
 export const MAX_GOAL = 4111;
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, REVIEW } from '../src/rules.mjs';
-import { answerProgress, currentWordId, effectiveProgress, emptyState, inProgress, makeSession, mergeGuest, progressKey, recall,
+import { answerProgress, currentWordId, effectiveProgress, emptyState, inProgress, levelProgress, levelRequirement, makeSession, mergeGuest, progressKey, recall,
   recommendation, remainingToday, studyDay, totals, transition } from '../src/study.mjs';
 import { statePatch } from '../src/storage.mjs';
 
@@ -36,7 +36,12 @@ test('two 50-word lessons count 100, retries count once, and methods share word 
       state = saved;
     }
   }
-  assert.deepEqual(totals(state, 'en-ja', now), { mastered: 0, count: 100, today: 100, level: 2 });
+  const total = totals(state, 'en-ja', now);
+  assert.equal(total.mastered, 0);
+  assert.equal(total.count, 100);
+  assert.equal(total.today, 100);
+  assert.equal(total.level, 2);
+  assert.deepEqual(total.levelProgress, { level: 2, spent: 50, current: 50, required: 75, remaining: 25, percent: 100 * 50 / 75 });
   const first = words[0].id;
   for (const method of ['ja-en', 'typing']) {
     state = start(state, method, options(method));
@@ -45,6 +50,18 @@ test('two 50-word lessons count 100, retries count once, and methods share word 
   assert.equal(state.progress[progressKey(first)].correct, 2);
   assert.equal(state.progress[progressKey(first)].incorrect, 2);
   assert.equal(totals(state, 'typing', now).today, 100);
+});
+
+test('level progression starts at 50 answers and gradually increases the next requirement', () => {
+  assert.equal(levelRequirement(1), 50);
+  assert.equal(levelRequirement(2), 75);
+  assert.equal(levelRequirement(3), 100);
+  assert.equal(levelRequirement(99), 300);
+  assert.deepEqual(levelProgress(0), { level: 1, spent: 0, current: 0, required: 50, remaining: 50, percent: 0 });
+  assert.equal(levelProgress(49).level, 1);
+  assert.deepEqual(levelProgress(50), { level: 2, spent: 50, current: 0, required: 75, remaining: 75, percent: 0 });
+  assert.equal(levelProgress(124).remaining, 1);
+  assert.equal(levelProgress(125).level, 3);
 });
 
 

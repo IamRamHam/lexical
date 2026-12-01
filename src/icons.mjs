@@ -16,6 +16,7 @@ const paths = {
   bolt: '<path d="M13.4 2 4 13h7l-.7 9L20 10h-7l.4-8Z" fill="currentColor" stroke="none"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  'arrow-right': '<path d="M5 12h13m-5-5 5 5-5 5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   chart: '<path d="M4 19h16M6 15v-3m4 3V9m4 6v-5m4 5V5"/>',
   lock: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',

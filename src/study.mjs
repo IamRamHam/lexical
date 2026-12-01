@@ -1,4 +1,4 @@
-import { CATEGORIES, DEFAULT_SETTINGS, LEVEL_ANSWERS, MASTERY_EXPIRY_MS, MAX_GOAL, METHODS, REVIEW } from './rules.mjs';
+import { CATEGORIES, DEFAULT_SETTINGS, LEVEL, MASTERY_EXPIRY_MS, MAX_GOAL, METHODS, REVIEW } from './rules.mjs';
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // Progress belongs to the word, rather than to a particular answer method.
@@ -84,12 +84,41 @@ export const currentWordId = session => session?.ids[session.cursor] ?? session?
 export const inProgress = session => currentWordId(session) !== null;
 export const remainingToday = (state, now = Date.now()) => Math.max(0, (state.settings.goal ?? 0) - (state.days[studyDay(now)] ?? 0));
 
+export function levelRequirement(level) {
+  const offset = Math.max(0, Math.floor(level) - 1);
+  return Math.min(LEVEL.maxRequirement, LEVEL.firstRequirement + offset * LEVEL.stepRequirement);
+}
+
+// Level is based on all correctly completed study items, not on the mastery bar.
+// `spent` makes the current level's EXP and its next threshold explicit for UI use.
+export function levelProgress(totalAnswers = 0) {
+  const count = Math.max(0, Math.floor(Number(totalAnswers) || 0));
+  let level = 1;
+  let spent = 0;
+  let required = levelRequirement(level);
+  while (count >= spent + required) {
+    spent += required;
+    level += 1;
+    required = levelRequirement(level);
+  }
+  const current = count - spent;
+  return {
+    level,
+    spent,
+    current,
+    required,
+    remaining: required - current,
+    percent: required ? current * 100 / required : 0,
+  };
+}
+
 export function totals(state, methodOrNow = Date.now(), legacyNow) {
   const now = typeof legacyNow === 'number' ? legacyNow : typeof methodOrNow === 'number' ? methodOrNow : Date.now();
   let mastered = 0;
   for (const item of Object.values(state.progress)) if (effectiveProgress(item, now).mastered) mastered++;
   const count = Object.values(state.days).reduce((a, b) => a + b, 0);
-  return { mastered, count, today: state.days[studyDay(now)] ?? 0, level: 1 + Math.floor(count / LEVEL_ANSWERS) };
+  const level = levelProgress(count);
+  return { mastered, count, today: state.days[studyDay(now)] ?? 0, level: level.level, levelProgress: level };
 }
 
 export function eligibleWords(words, category) {

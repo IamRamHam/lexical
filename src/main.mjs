@@ -88,7 +88,7 @@ function render({ focus = false, animateAnswer = false } = {}) {
     if (!feedback) presentedQuestion = { sessionId: state.session.id, index: state.session.cursor, wordId: current.id };
     body = view.lesson(current, state.session, revealed, feedback, state, typingDraft, locked(), animateAnswer);
   } else if (route === 'result' && state.session && !inProgress(state.session)) {
-    body = view.result(state.session, byId);
+    body = view.result(state.session, byId, state, Date.now());
   } else if (route === 'words') {
     body = view.wordsPage(filters);
   } else if (route === 'word' && byId.has(wordId)) {
@@ -177,6 +177,36 @@ function resetQuestion() {
   audio.stop();
   revealed = false; feedback = null; typingDraft = ''; composing = false; lastComposition = -Infinity;
 }
+
+function focusSetupSelection() {
+  const selector = setupStep === 1 ? '[data-method][aria-pressed="true"]'
+    : setupStep === 2 ? '[data-mode][aria-pressed="true"]'
+      : '#start-form [name="category"]';
+  document.querySelector(selector)?.focus({ preventScroll: true });
+}
+
+async function selectSetupMethod(method, control) {
+  if (state.settings.method !== method && !await persist(action('settings', { settings: { method } }), control)) return false;
+  setupStep = 2;
+  render();
+  focusSetupSelection();
+  return true;
+}
+
+function selectSetupMode(mode, resetCount = false) {
+  if (resetCount && spec.mode !== mode) spec.count = null;
+  spec.mode = mode;
+  setupStep = 3;
+  render();
+  focusSetupSelection();
+}
+
+async function advanceSetup(control) {
+  if (setupStep === 1) return selectSetupMethod(state.settings.method, control);
+  if (setupStep === 2) selectSetupMode(spec.mode);
+  return true;
+}
+
 function enter(id, focus = true) {
   if (id === 'main') { main.focus(); return; }
   resetQuestion();
@@ -424,18 +454,11 @@ main.addEventListener('click', async e => {
   const ds = control.dataset;
   if (ds.speak) { play(byId.get(ds.speak), true); return; }
   if (ds.method) {
-    if (await persist(action('settings', { settings: { method: ds.method } }), control)) {
-      setupStep = 2;
-      render();
-      document.querySelector('[data-method="' + ds.method + '"]')?.focus({ preventScroll: true });
-    }
+    await selectSetupMethod(ds.method, control);
     return;
   }
   if (ds.mode) {
-    spec.mode = ds.mode; spec.count = null;
-    setupStep = 3;
-    render();
-    document.querySelector('[data-mode="' + ds.mode + '"]')?.focus({ preventScroll: true });
+    selectSetupMode(ds.mode, true);
     return;
   }
   if (ds.tag || ds.action === 'tag-quiz') {
@@ -458,7 +481,9 @@ main.addEventListener('click', async e => {
       break;
     }
     case 'setup-back':
-      setupStep = Math.max(1, setupStep - 1); render(); break;
+      setupStep = Math.max(1, setupStep - 1); render(); focusSetupSelection(); break;
+    case 'setup-next':
+      await advanceSetup(control); break;
     case 'resume':
       audio.unlock(); notice(); go('lesson'); break;
     case 'discard':

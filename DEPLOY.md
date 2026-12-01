@@ -81,6 +81,16 @@ PCの `http://127.0.0.1:4173/` で作ったゲスト記録を移す場合は、�
 
 PCの `lexical` フォルダーを編集し、確認してからコミットします。`main` にPushすると、GitHub Actionsがビルド、検査、自動テストを行い、通った `dist` を公開します。Pull Requestでは検査まで実行します。設定変数だけを変えたときは手動でワークフローを実行します。公開済みの変更を戻す場合は対象のコミットをRevertし、その取り消しコミットをPushします。 [GitHub Pagesの公開ワークフロー](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 
+### 画面・ロゴだけを更新するとき（GitHub Desktop）
+
+1. `Lexicalを起動.cmd` でPC版を開き、変更を確認します。
+2. GitHub Desktopで `lexical` リポジトリを開き、`Changes` に表示された今回の変更ファイルをすべて選択します。`dist` と `node_modules` は選択しません。
+3. 概要に変更内容（例: `Improve setup flow and level display`）を書き、**Commit to main** を押します。
+4. 上部の **Push origin** を押します。
+5. GitHubのリポジトリの **Actions** で、最新の `Publish Lexical to GitHub Pages` が緑のチェックになるまで待ちます。公開ページは `Ctrl + F5` で再読み込みします。
+
+この種類の更新ではSupabaseのSQL実行、Google OAuthの再設定、GitHub変数の再登録は不要です。
+
 ```powershell
 pnpm build
 pnpm check
