@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, REVIEW } from '../src/rules.mjs';
-import { answerProgress, currentWordId, effectiveProgress, emptyState, inProgress, levelProgress, levelRequirement, makeSession, mergeGuest, progressKey, recall,
+import { answerProgress, currentWordId, effectiveProgress, emptyState, inProgress, levelProgress, levelRequirement, makeSession, mergeGuest, progressKey, recall, selectedLessonWords,
   recommendation, remainingToday, studyDay, totals, transition } from '../src/study.mjs';
 import { statePatch } from '../src/storage.mjs';
 
@@ -62,6 +62,21 @@ test('level progression starts at 50 answers and gradually increases the next re
   assert.deepEqual(levelProgress(50), { level: 2, spent: 50, current: 0, required: 75, remaining: 75, percent: 0 });
   assert.equal(levelProgress(124).remaining, 1);
   assert.equal(levelProgress(125).level, 3);
+});
+
+test('the setup preview uses the exact number of words that a session will start with', () => {
+  const indexed = Array.from({ length: 52 }, (_, i) => ({
+    id: 'lex_' + (i + 200).toString(16).padStart(32, '0'), order: i + 1,
+    memberships: [{ category: 'SUPPLEMENTARY', index: i < 30 ? 1 : 2 }],
+  }));
+  const state = settings(emptyState(), 50);
+  const normal = { method: 'en-ja', mode: 'normal', order: 'registered', category: 'SUPPLEMENTARY', start: 2, end: 2 };
+  const difficult = { method: 'en-ja', mode: 'difficult', order: 'registered', category: 'SUPPLEMENTARY', count: 30 };
+  assert.equal(selectedLessonWords(indexed, state, normal, now).length, 22);
+  state.tags[indexed[1].id] = true;
+  state.tags[indexed[3].id] = true;
+  assert.equal(selectedLessonWords(indexed, state, difficult, now).length, 2);
+  assert.equal(makeSession(indexed, state, normal, now, 'index-preview').ids.length, 22);
 });
 
 

@@ -156,7 +156,7 @@ export function lessonPool(words, state, spec, now) {
   return eligible;
 }
 
-export function makeSession(words, state, spec, now, id, random) {
+export function selectedLessonWords(words, state, spec, now, random) {
   const pool = lessonPool(words, state, spec, now);
   const part = spec.mode === 'normal' ? pool.filter(word => word.memberships.some(m => {
     // `index` is present in the catalog. The fallback keeps pre-v1.1 saved
@@ -165,7 +165,11 @@ export function makeSession(words, state, spec, now, id, random) {
     return m.category === spec.category && index >= spec.start && index <= spec.end;
   })) : pool;
   const ordered = spec.mode !== 'recommended' && spec.order === 'random' ? shuffle(part, random) : part;
-  const chosen = spec.mode === 'normal' ? ordered : ordered.slice(0, spec.count);
+  return spec.mode === 'normal' ? ordered : ordered.slice(0, Math.max(0, Number(spec.count) || 0));
+}
+
+export function makeSession(words, state, spec, now, id, random) {
+  const chosen = selectedLessonWords(words, state, spec, now, random);
   if (!chosen.length) return null;
   return {
     id, ids: chosen.map(w => w.id), method: spec.method, mode: spec.mode, category: spec.category,

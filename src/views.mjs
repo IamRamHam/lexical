@@ -83,7 +83,7 @@ function goalForm(state, onboarding = false, locked = false) {
   </form>`;
 }
 
-export function home(state, spec, poolSize, indexCount, now, locked, setupStep = 1) {
+export function home(state, spec, targetCount, indexCount, now, locked, setupStep = 1) {
   const isRecommended = spec.mode === 'recommended';
   const normal = spec.mode === 'normal';
   const active = inProgress(state.session);
@@ -130,16 +130,16 @@ export function home(state, spec, poolSize, indexCount, now, locked, setupStep =
           <p class="help">${left ? '今日の目標まであと ' + number(left) + ' 語分。' : (state.settings.goal ? '今日の目標は達成済みです。' : '')}
             復習予定を迎えた単語から選び、足りない分を未学習語で補います。</p>` :
             '<p class="help">手動で苦手タグを付けた単語が対象です。指定より少ない場合は対象全語を出題します。</p>'}`}
+        <p class="setup-target-count" role="status"><strong id="pool-count">${number(targetCount)}</strong> 語が対象</p>
       </fieldset>` : ''}
       </div>
       <div class="setup-actions">
         <div class="setup-action-left">${setupStep > 1 ? button('戻る', 'setup-back', 'soft') : ''}</div>
-        <p class="setup-pool"><strong id="pool-count">${number(poolSize)}</strong> 語が対象
-          <span class="help">${h(spec.category)}</span></p>
+        <span aria-hidden="true"></span>
         <div class="setup-action-right">${setupStep < 3 ? button('次へ', 'setup-next', 'primary', 'arrow-right', locked)
           : (isRecommended && !left && state.settings.goal && spec.count === null
             ? button('追加で学習する', 'extra-study', 'primary', 'book', locked)
-            : `<button class="btn primary" id="start-button" type="submit"${disabled(locked || !ready || poolSize === 0 || state.settings.goal === null)}>${icon('book', 19)} この設定で開始</button>`)}</div>
+            : `<button class="btn primary" id="start-button" type="submit"${disabled(locked || !ready || targetCount === 0 || state.settings.goal === null)}>${icon('book', 19)} この設定で開始</button>`)}</div>
       </div>
       <div id="setup-error" class="form-error" role="status"></div>
     </form>
@@ -349,22 +349,9 @@ export function calendar(state, month, day) {
     <p class="calendar-detail" role="status">${h(day)} · ${number(state.days[day] ?? 0)} 語分学習</p>`;
 }
 
-function weeklyChart(state) {
-  const today = studyDay();
-  const base = Date.parse(today + 'T00:00:00Z');
-  const rows = Array.from({ length: 7 }, (_, offset) => {
-    const stamp = new Date(base - (6 - offset) * 86_400_000).toISOString().slice(0, 10);
-    return { stamp, value: state.days[stamp] ?? 0 };
-  });
-  const max = Math.max(1, ...rows.map(row => row.value));
-  const weekday = new Intl.DateTimeFormat('ja-JP', { weekday: 'short', timeZone: 'Asia/Tokyo' });
-  return `<section class="weekly-chart" aria-label="直近7日間の学習量"><div class="weekly-chart-head"><h2>直近1週間の学習</h2><span>正解した語数</span></div>
-    <div class="weekly-bars">${rows.map(row => `<div class="weekly-bar"><span class="weekly-value">${row.value || ''}</span><i style="height:${Math.max(4, Math.round(row.value * 100 / max))}%" title="${h(row.stamp)} ${number(row.value)}語"></i><small>${weekday.format(new Date(row.stamp + 'T12:00:00+09:00'))}</small></div>`).join('')}</div></section>`;
-}
-
 export function records(state, month, day, now) {
   return `<section><div class="section-head"><div><h1>学習記録</h1><p class="muted">正解した分の学習量と、習得済みの単語を確認できます。</p></div>
-    </div>${stats(state, now)}<div class="card calendar-card">${weeklyChart(state)}<div id="calendar-card">${calendar(state, month, day)}</div></div>
+    </div>${stats(state, now)}<div class="card calendar-card"><div id="calendar-card">${calendar(state, month, day)}</div></div>
     <p class="help">学習日は日本時間の午前5時に切り替わります。レベル2までには50語、以後は必要経験値が25語ずつ増え、最大300語で上限になります。</p>
     <p><a class="btn secondary" href="#words">単語ごとの習得度を見る</a></p></section>`;
 }

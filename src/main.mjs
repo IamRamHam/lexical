@@ -1,5 +1,5 @@
 import { EXTRA_STUDY_COUNT, MAX_GOAL } from './rules.mjs';
-import { currentWordId, effectiveProgress, emptyState, inProgress, lessonPool, makeSession, progressKey, remainingToday, studyDay } from './study.mjs';
+import { currentWordId, effectiveProgress, emptyState, inProgress, lessonPool, makeSession, progressKey, remainingToday, selectedLessonWords, studyDay } from './study.mjs';
 import { grade } from './grading.mjs';
 import { icon } from './icons.mjs';
 import { WordAudio } from './audio.mjs';
@@ -71,6 +71,16 @@ function quizWord() {
   return lesson ? byId.get(feedback?.wordId ?? currentWordId(lesson)) : null;
 }
 
+function setupPreview(now = Date.now()) {
+  const lesson = lessonSpec();
+  const pool = lessonPool(words, state, lesson, now);
+  const indexWords = lessonPool(words, state, { ...lesson, mode: 'normal' }, now);
+  const indexCount = Math.max(1, ...indexWords.flatMap(word =>
+    word.memberships.filter(m => m.category === spec.category).map(m => m.index)));
+  const target = selectedLessonWords(words, state, lesson, now);
+  return { pool, indexCount, target };
+}
+
 function render({ focus = false, animateAnswer = false } = {}) {
   if (!words) return;
   if (accountLoading && !accountError) {
@@ -100,9 +110,9 @@ function render({ focus = false, animateAnswer = false } = {}) {
   } else if (route === 'sources') {
     body = view.sources(attributionData);
   } else {
-    const pool = lessonPool(words, state, lessonSpec(), Date.now());
-    const indexCount = Math.max(1, ...pool.flatMap(word => word.memberships.filter(m => m.category === spec.category).map(m => m.index)));
-    body = view.home(state, spec, pool.length, indexCount, Date.now(), locked(), setupStep);
+    const now = Date.now();
+    const { target, indexCount } = setupPreview(now);
+    body = view.home(state, spec, target.length, indexCount, now, locked(), setupStep);
   }
   const top = route === 'lesson' ? '' : view.nav(route === 'word' ? 'words' : route);
   main.innerHTML = top + '<div class="view-content">' + body + '</div>';
@@ -213,6 +223,7 @@ function enter(id, focus = true) {
   [route, wordId] = id.split('/');
   if (!['home', 'lesson', 'result', 'words', 'word', 'records', 'settings', 'sources'].includes(route)) route = 'home';
   if (route === 'word' && !byId.has(wordId)) route = 'words';
+  if (route === 'home') setupStep = 1;
   viewId = state.session?.id;
   render({ focus });
   window.scrollTo(0, 0);
@@ -221,10 +232,11 @@ function enter(id, focus = true) {
 
 function updateSetupButton() {
   const button = document.querySelector('#start-button');
-  if (!button) return;
-  const total = lessonPool(words, state, lessonSpec(), Date.now()).length;
-  const valid = spec.mode === 'normal' ? spec.start >= 1 && spec.end >= spec.start && spec.end <= total : lessonSpec().count > 0;
-  button.disabled = locked() || state.settings.goal === null || total === 0 || !valid;
+  const { indexCount, target } = setupPreview();
+  const valid = spec.mode === 'normal' ? spec.start >= 1 && spec.end >= spec.start && spec.end <= indexCount : lessonSpec().count > 0;
+  if (button) button.disabled = locked() || state.settings.goal === null || target.length === 0 || !valid;
+  const poolCount = document.querySelector('#pool-count');
+  if (poolCount) poolCount.textContent = new Intl.NumberFormat('ja-JP').format(target.length);
 }
 
 async function persist(operation, element) {
